@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money Monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--bd:#e3e6ea;--ac:#2563eb;--in:#16a34a;--ex:#dc2626;--wa:#d97706;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2026;--tx:#eceff3;--mu:#98a2b0;--bd:#2c333b;--ac:#6c9bff;--in:#4ade80;--ex:#f87171;--wa:#fbbf24;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111418;--card:#1b2026;--tx:#eceff3;--mu:#98a2b0;--bd:#2c333b;--ac:#6c9bff;--in:#4ade80;--ex:#f87171;--wa:#fbbf24;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:580px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.lbl{color:var(--mu);font-size:12px}.big{font-size:20px;font-weight:700}
+.inc,.recv,.borr{color:var(--in)}.exp,.lend,.repay{color:var(--ex)}.wa{color:var(--wa)}
+input,select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:9px;width:100%}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+form{display:grid;gap:8px}
+.tx{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--bd);gap:8px}
+.tx:first-child{border-top:0}
+.tx small{color:var(--mu);display:block}
+.tx>div:last-child{white-space:nowrap}
+.del{width:auto;background:none;color:var(--mu);padding:4px 8px}
+.ln{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--bd);font-size:14px}
+.ln:first-of-type{border-top:0}
+h2{font-size:13px;color:var(--mu);margin:12px 0 2px;font-weight:600}
+</style>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<main>
+<h1>Money Monitor</h1>
+<div class="card"><div id="user" style="display:none;align-items:center;gap:10px;margin-bottom:8px"><img id="pic" alt="" width="36" height="36" referrerpolicy="no-referrer" style="border-radius:50%"><div><b id="uname"></b><div class="lbl" id="umail"></div></div></div><button id="login" type="button">Google se login karo</button><div class="lbl" id="sync" style="margin-top:6px">Login nahi: data sirf is phone mein hai</div></div>
+
+<div class="card">
+<div class="lbl">Abhi mere pas (cash in hand)</div>
+<div class="big" id="cash">0</div>
+<div class="row" style="margin-top:10px">
+<div><div class="lbl">Logon se lene hain</div><b class="wa" id="toGet">0</b></div>
+<div><div class="lbl">Mujhe dene hain</div><b class="exp" id="toGive">0</b></div>
+</div>
+</div>
+
+<div class="card">
+<form id="f">
+<select id="type">
+<option value="exp">Kharcha (paise mere pas se gaye)</option>
+<option value="inc">Aamdani (paise aaye)</option>
+<option value="lend">Udhar diya (kisi ko)</option>
+<option value="recv">Udhar wapas mila (kisi ne lautaya)</option>
+<option value="borr">Udhar liya (maine kisi se liya)</option>
+<option value="repay">Udhar wapas kiya (maine lautaya)</option>
+</select>
+<input type="number" id="amt" placeholder="Amount" min="0" step="any" required>
+<select id="cat"></select>
+<input id="who" placeholder="Kis ka naam?" list="names" autocomplete="off">
+<datalist id="names"></datalist>
+<div class="row"><input type="date" id="date" required><input id="note" placeholder="Note (optional)"></div>
+<button type="submit">Save karo</button>
+</form>
+</div>
+
+<div class="card">
+<div class="row" style="align-items:end">
+<div><div class="lbl">Se</div><input type="date" id="from"></div>
+<div><div class="lbl">Tak</div><input type="date" id="to"></div>
+</div>
+<div class="row" style="margin-top:8px">
+<button class="sec" id="all" type="button">Sab dikhao</button>
+<button class="sec" id="mon" type="button">Is mahine</button>
+<button id="exp" type="button">Export CSV</button>
+</div>
+<div id="msg" class="lbl" style="margin-top:6px"></div>
+</div>
+
+<div class="card" id="rep"></div>
+<div class="card" id="owe"></div>
+<div class="card"><div class="lbl">Transactions</div><div id="list"></div></div>
+</main>
+<script>
+var T={exp:"Kharcha",inc:"Aamdani",lend:"Udhar diya",recv:"Udhar wapas mila",borr:"Udhar liya",repay:"Udhar wapas kiya"};
+var CATS={exp:["Khana","Transport","Bills","Shopping","Sehat","Ghar","Other"],inc:["Client","Salary","Other"]};
+var PLUS={inc:1,recv:1,borr:1},LOAN={lend:1,recv:1,borr:1,repay:1};
+var S={tx:[],cur:"Rs"};
+try{var raw=localStorage.getItem("mm1");if(raw){var o=JSON.parse(raw);S.tx=o.tx||[];S.cur=o.cur||"Rs"}}catch(e){}
+var CLIENT_ID="172664899370-ktrbvp40v24sdm4f1js04ceahqv3bu9d.apps.googleusercontent.com";
+var SCOPE="https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email";
+var tok=null,fileId=null,tc=null,timer=null,ready=false;
+var F="https://www.googleapis.com/drive/v3/files",U="https://www.googleapis.com/upload/drive/v3/files";
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}}
+function setSync(m){$("sync").textContent=m}
+function save(){ls("mm1",JSON.stringify(S));ls("mm1d","1");if(tok&&ready){clearTimeout(timer);setSync("Save ho raha hai...");timer=setTimeout(push,700)}}
+function showLogin(){tok=null;ready=false;$("user").style.display="none";$("login").style.display="";setSync("Login nahi: data sirf is phone mein hai")}
+async function api(url,opt){opt=opt||{};opt.headers=Object.assign({Authorization:"Bearer "+tok},opt.headers||{});var r=await fetch(url,opt);if(r.status===401){showLogin();throw new Error("auth")}if(!r.ok)throw new Error("http "+r.status);return r}
+async function findFile(){var r=await api(F+"?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='money-data.json'"));var j=await r.json();return j.files&&j.files[0]?j.files[0].id:null}
+async function createFile(){var b="mmb",meta={name:"money-data.json",parents:["appDataFolder"]};
+var body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(S)+"\r\n--"+b+"--";
+var r=await api(U+"?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body});return (await r.json()).id}
+async function push(){try{if(!fileId)fileId=await createFile();else await api(U+"/"+fileId+"?uploadType=media",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(S)});ls("mm1d","0");ls("mm1s","1");setSync("Google Drive mein save ✓")}catch(e){if(tok)setSync("Save nahi hua, internet check karo")}}
+async function showUser(){try{var r=await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+tok}});if(!r.ok)return;var u=await r.json();
+$("uname").textContent=u.name||u.email||"";$("umail").textContent=u.name?(u.email||""):"";
+if(u.picture){$("pic").src=u.picture;$("pic").style.display=""}else $("pic").style.display="none";
+$("user").style.display="flex"}catch(e){}}
+async function onTok(r){if(!r||!r.access_token){setSync("Login nahi hua");return}
+tok=r.access_token;$("login").style.display="none";showUser();setSync("Drive se data la raha hai...");
+try{fileId=await findFile();
+if(fileId){var j=await (await api(F+"/"+fileId+"?alt=media")).json(),rt=j.tx||[];
+var dirty=ls("mm1d")==="1"||ls("mm1s")!=="1";
+if(dirty){var ids={};rt.forEach(function(t){ids[t.id]=1});S.tx.forEach(function(t){if(!ids[t.id])rt.push(t)})}
+S.tx=rt;S.cur=j.cur||S.cur;ls("mm1",JSON.stringify(S));ready=true;render();if(dirty)await push();else setSync("Google Drive se juda hua ✓")}
+else{ready=true;await push();render()}}
+catch(e){if(tok)setSync("Drive se connect nahi hua")}}
+function startAuth(){
+if(!window.google||!google.accounts){setSync("Google load nahi hua, page refresh karo");return}
+if(CLIENT_ID.indexOf("PASTE")===0){setSync("Client ID abhi nahi lagayi");return}
+tc=tc||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:onTok});
+tc.requestAccessToken({prompt:""})}
+
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmt(n){return S.cur+" "+Math.round(n).toLocaleString()}
+var today=new Date().toISOString().slice(0,10);
+$("date").value=today;
+function monthStart(){$("from").value=today.slice(0,8)+"01";$("to").value=today}
+monthStart();
+function sync(){
+var t=$("type").value;
+if(CATS[t]){$("cat").style.display="";$("cat").innerHTML=CATS[t].map(function(c){return"<option>"+c+"</option>"}).join("");$("cat").setAttribute("aria-label",t==="inc"?"Kahan se aaye":"Category")}else $("cat").style.display="none";
+$("who").style.display=LOAN[t]?"":"none";$("who").required=!!LOAN[t];
+}
+function sum(rows,f){return rows.filter(f).reduce(function(s,t){return s+t.a},0)}
+function render(){
+var all=S.tx,f=$("from").value||"0000",to=$("to").value||"9999";
+var rows=all.filter(function(t){return t.d>=f&&t.d<=to}).sort(function(a,b){return b.d.localeCompare(a.d)||b.id-a.id});
+var cash=0;all.forEach(function(t){cash+=PLUS[t.t]?t.a:-t.a});
+$("cash").textContent=fmt(cash);$("cash").className="big "+(cash<0?"exp":"");
+var net={};all.forEach(function(t){if(!LOAN[t.t])return;var k=(t.p||"?").trim(),key=k.toLowerCase();net[key]=net[key]||{n:k,get:0,give:0};
+if(t.t==="lend")net[key].get+=t.a;if(t.t==="recv")net[key].get-=t.a;if(t.t==="borr")net[key].give+=t.a;if(t.t==="repay")net[key].give-=t.a});
+var tg=0,tv=0,h="<div class='lbl'>Udhar ka hisaab (ab tak)</div>";
+Object.keys(net).forEach(function(k){var x=net[k];
+if(x.get>0){tg+=x.get;h+="<div class='ln'><span>"+esc(x.n)+" se lene hain</span><b class='wa'>"+fmt(x.get)+"</b></div>"}
+if(x.give>0){tv+=x.give;h+="<div class='ln'><span>"+esc(x.n)+" ko dene hain</span><b class='exp'>"+fmt(x.give)+"</b></div>"}});
+if(!tg&&!tv)h+="<div class='lbl'>Koi udhar baqi nahi</div>";
+$("owe").innerHTML=h;$("toGet").textContent=fmt(tg);$("toGive").textContent=fmt(tv);
+var by=function(type){var m={};rows.filter(function(t){return t.t===type}).forEach(function(t){m[t.c]=(m[t.c]||0)+t.a});return m};
+var block=function(title,m,cls){var k=Object.keys(m).sort(function(a,b){return m[b]-m[a]});
+return k.length?"<h2>"+title+"</h2>"+k.map(function(c){return"<div class='ln'><span>"+esc(c)+"</span><b class='"+cls+"'>"+fmt(m[c])+"</b></div>"}).join(""):""};
+var inc=sum(rows,function(t){return t.t==="inc"}),ex=sum(rows,function(t){return t.t==="exp"}),
+ld=sum(rows,function(t){return t.t==="lend"}),rc=sum(rows,function(t){return t.t==="recv"}),
+bw=sum(rows,function(t){return t.t==="borr"}),rp=sum(rows,function(t){return t.t==="repay"});
+$("rep").innerHTML="<div class='lbl'>Is muddat ka hisaab</div>"+
+"<div class='ln'><span>Aamdani (aaye)</span><b class='inc'>"+fmt(inc)+"</b></div>"+block("Kahan se aaye",by("inc"),"inc")+
+"<div class='ln'><span>Kharcha (gaye)</span><b class='exp'>"+fmt(ex)+"</b></div>"+block("Kahan kharch hue",by("exp"),"exp")+
+"<div class='ln'><span>Udhar diya</span><b class='exp'>"+fmt(ld)+"</b></div>"+
+"<div class='ln'><span>Udhar wapas mila</span><b class='inc'>"+fmt(rc)+"</b></div>"+
+"<div class='ln'><span>Udhar liya</span><b class='inc'>"+fmt(bw)+"</b></div>"+
+"<div class='ln'><span>Udhar wapas kiya</span><b class='exp'>"+fmt(rp)+"</b></div>"+
+"<div class='ln'><b>Bachat (is muddat mein)</b><b>"+fmt(inc+rc+bw-ex-ld-rp)+"</b></div>";
+var names=Object.keys(net).map(function(k){return net[k].n});
+$("names").innerHTML=names.map(function(n){return"<option value='"+esc(n)+"'>"}).join("");
+$("list").innerHTML=rows.length?rows.map(function(t){var who=t.p?" · "+esc(t.p):"";
+return"<div class='tx'><div>"+T[t.t]+(CATS[t.t]?" · "+esc(t.c):"")+who+"<small>"+t.d+(t.n?" · "+esc(t.n):"")+"</small></div><div><b class='"+t.t+"'>"+(PLUS[t.t]?"+":"−")+fmt(t.a)+"</b><button class='del' data-id='"+t.id+"' aria-label='Delete'>✕</button></div></div>"}).join(""):"<span class='lbl'>Is muddat mein koi entry nahi</span>";
+return rows;
+}
+function q(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'}
+$("exp").onclick=async function(){
+var rows=render().slice().reverse(),msg=$("msg");msg.textContent="";
+var L=[["Date","Type","Category/Source","Person","Amount","Note"].map(q).join(",")];
+rows.forEach(function(t){L.push([t.d,T[t.t],CATS[t.t]?t.c:"",t.p||"",(PLUS[t.t]?"":"-")+t.a,t.n||""].map(q).join(","))});
+var sm=function(ty){return sum(rows,function(t){return t.t===ty})};
+L.push("");L.push(q("SUMMARY")+","+q($("from").value+" to "+$("to").value));
+["inc","exp","lend","recv","borr","repay"].forEach(function(ty){L.push(q(T[ty])+","+sm(ty))});
+L.push(q("Abhi cash in hand")+","+$("cash").textContent.replace(/[^\d-]/g,""));
+var blob=new Blob(["\ufeff"+L.join("\n")],{type:"text/csv"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="money-report-"+today+".csv";document.body.appendChild(a);a.click();a.remove();msg.textContent="Report tayyar.";};
+$("type").onchange=sync;$("from").onchange=$("to").onchange=render;
+$("all").onclick=function(){$("from").value="";$("to").value="";render()};
+$("mon").onclick=function(){monthStart();render()};
+$("f").onsubmit=function(e){e.preventDefault();var a=parseFloat($("amt").value);if(!(a>0))return;
+var t=$("type").value,r={id:Date.now(),t:t,a:a,c:CATS[t]?$("cat").value:T[t],d:$("date").value,n:$("note").value.trim()};
+if(LOAN[t])r.p=$("who").value.trim();
+S.tx.push(r);save();$("amt").value="";$("note").value="";$("who").value="";
+if($("from").value&&r.d<$("from").value)$("from").value=r.d;if($("to").value&&r.d>$("to").value)$("to").value=r.d;render()};
+$("list").onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute("data-id");if(!id)return;S.tx=S.tx.filter(function(t){return String(t.id)!==id});save();render()};
+$("login").onclick=startAuth;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});
+sync();render();
+</script>
+</body>
+</html>
